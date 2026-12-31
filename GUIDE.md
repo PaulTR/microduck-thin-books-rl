@@ -1,6 +1,6 @@
 # Training a Custom RL Skill for Microduck: Walking Over Thin Books
 
-This guide walks you end-to-end through authoring, cloud-training (from macOS via Hugging Face Jobs), rehearsing locally in MuJoCo, exporting to ONNX, and deploying a **custom bipedal RL policy** to your physical Microduck — **without** going through the Arena.
+This guide walks you end-to-end through authoring, training on your **Linux NVIDIA GPU laptop (Blackwell / RTX 50-series)** (with optional Hugging Face Jobs cloud fallback), rehearsing in MuJoCo, exporting to ONNX, and deploying a **custom bipedal RL policy** to your physical Microduck — **without** going through the Arena.
 
 We use **"walking cleanly over scattered thin books (4 mm → 24 mm)"** as a concrete, worked project, and every file in this folder (`thin_books_terrain.py`, `microduck_thin_books_env_cfg.py`, `install_into_microduck_rl.py`) is ready to drop straight into [`../official/microduck_rl`](../official/microduck_rl).
 
@@ -43,84 +43,110 @@ Never break these 5 sim-to-real invariants documented in [`official/microduck_rl
 
 ---
 
-## 4. Step-by-Step Training Workflow (From Your Mac!)
+## 4. Step-by-Step Training Workflow (Linux NVIDIA Blackwell Laptop)
 
-Because `mjlab` uses MuJoCo Warp (CUDA GPU), you don't need a Linux GPU box — Pollen Robotics built **`--hf-jobs`** directly into `microduck_rl` so your Mac submits training runs straight to Hugging Face cloud GPUs (e.g., an NVIDIA L4) and streams checkpoints back to a private Hugging Face repo!
+`mjlab` runs massively parallel MuJoCo Warp physics directly on your NVIDIA GPU. `official/microduck_rl/pyproject.toml` pins Python `3.12`, `torch==2.9.1`, `warp-lang==1.12.0`, and `mjlab==1.3.0`, which natively support NVIDIA Blackwell (`sm_120`, RTX 50-series laptops on x86_64 Linux as well as GB10/aarch64 via the `pytorch-cu129` index already configured in `pyproject.toml`).
 
-### Step 1: One-Time Cloud Auth
+### Step 1: Linux GPU & Auth Prerequisites
+1. Verify your NVIDIA driver is recent enough for Blackwell CUDA 12.8+ (**driver ≥ 570 / 575**):
+   ```bash
+   nvidia-smi
+   ```
+2. Install [`uv`](https://docs.astral.sh/uv/) if not already installed:
+   ```bash
+   curl -LsSf https://astral.sh/uv/install.sh | sh
+   ```
+3. Authenticate with Hugging Face (needed to download Pollen's warm-start checkpoint from `pollen-robotics/microduck-training`) and optionally Weights & Biases:
+   ```bash
+   uvx --from huggingface_hub hf auth login
+   uvx wandb login   # optional, great for watching reward & terrain-level curves
+   ```
+
+### Step 2: Clone, Install the Thin Books Task, and Sync Env
 ```bash
-# Authenticate with Hugging Face (needed for --hf-jobs & pulling microduck-training)
-uvx --from huggingface_hub hf auth login
+git clone https://github.com/pollen-robotics/microduck_rl
+git clone https://github.com/PaulTR/microduck-thin-books-rl
 
-# Optional (highly recommended for watching reward curves live):
-uvx wandb login
+python3 microduck-thin-books-rl/install_into_microduck_rl.py --rl-root ./microduck_rl
+cd microduck_rl
+uv sync
+
+# Confirm PyTorch CUDA + Warp both see your Blackwell GPU cleanly
+uv run python -c "import torch, warp; print(torch.cuda.get_device_name(0), 'CUDA', torch.version.cuda, 'warp', warp.__version__)"
+uv run list-envs | grep ThinBooks
 ```
-
-### Step 2: Install the Thin Books Task into `microduck_rl`
-```bash
-# If using the sibling workspace layout (`../official/microduck_rl`):
-python3 install_into_microduck_rl.py
-cd ../official/microduck_rl
-
-# Or pass any standalone microduck_rl checkout path:
-python3 install_into_microduck_rl.py --rl-root /path/to/microduck_rl
-cd /path/to/microduck_rl
-```
+*(First `uv run` on a fresh Blackwell GPU will JIT-compile Warp PTX/SASS kernels for `sm_120` once and cache them in `~/.cache/warp` — expect ~30–60 s on the very first launch, instant thereafter.)*
 
 ### Step 3: Always Run a 5-Iteration Smoke Test First!
-Per `AGENTS.md`, a 64-env, 5-iteration smoke test costs pennies and catches ~95% of config/terrain/NaN bugs before you pay for a full run:
+Per `AGENTS.md`, a 64-env, 5-iteration smoke test runs in seconds and catches ~95% of config/terrain/NaN bugs immediately:
 
 ```bash
 MICRODUCK_WARM_START=1 uv run train Mjlab-ThinBooks-MicroDuck \
   --init-checkpoint hf://pollen-robotics/microduck-training/bundles/velocity2/441tzs6d_3750 \
   --env.scene.num-envs 64 \
-  --agent.max_iterations 5 \
-  --hf-jobs --flavor l4x1
+  --agent.max_iterations 5
 ```
 
-Verify in the streamed logs:
+Verify in the console output:
 - Builds cleanly and steps NaN-free
 - Actor obs is `65`, actions `15`
 - Every `Episode_Reward/*` penalty term is `<= 0` (never positive!)
 - Terrain `scattered_books` and `stacked_books` print `[rough terrain] spec_fn: softened ... terrain geoms`
 
-### Step 4: Launch the Real Warm-Started Training Run (~30–60 min on L4)
+### Step 4: Launch Local Warm-Started Training on Your Blackwell GPU
+
+Because rough/book terrain raises `nconmax=200` (vs `35` for flat ground), size `--env.scene.num-envs` to fit your laptop GPU's VRAM comfortably:
+
+| Laptop GPU VRAM | Recommended `--env.scene.num-envs` | Typical 2,000-iter runtime |
+| :--- | :---: | :--- |
+| **8 GB** (e.g., RTX 5060 / 5070 Laptop) | `1024` (try `2048` if VRAM permits) | ~20–35 min |
+| **12–16 GB** (e.g., RTX 5070 Ti / 5080 Laptop) | `2048` – `4096` | ~15–25 min |
+| **24 GB** (e.g., RTX 5090 Laptop) | `4096` | ~10–18 min |
+
 ```bash
 MICRODUCK_WARM_START=1 uv run train Mjlab-ThinBooks-MicroDuck \
   --init-checkpoint hf://pollen-robotics/microduck-training/bundles/velocity2/441tzs6d_3750 \
-  --env.scene.num-envs 4096 \
-  --agent.max_iterations 2000 \
-  --hf-jobs --flavor l4x1 --run-name thin-books-v1
+  --env.scene.num-envs 2048 \
+  --agent.max_iterations 2000
 ```
+*(Checkpoints save every 125 iterations to `logs/rsl_rl/thin_books/<timestamp>_thin_books/model_*.pt`.)*
 
-**What to watch in W&B (`mjlab_microduck` project):**
+**What to watch in terminal / W&B (`mjlab_microduck` project):**
 - `Curriculum/terrain_levels`: should climb steadily from row `0` (~4 mm) toward rows `6–9` (~18–24 mm). If it stalls at row 2, raise `foot_clearance` weight slightly or reduce `max_thickness` to `0.018 m` first.
 - `Episode_Reward/track_linear_velocity`: should recover quickly (within ~150 iters) and stay high while `foot_clearance` improves.
 - `Episode_Termination/fell` / `nan_state`: `nan_state` should stay near `0`; if `fell` spikes sharply at iter 600, stretch the `action_rate_weight` ramp out to iter 1000.
 
-*(Once `Mjlab-ThinBooks-MicroDuck` walks well over books, you can also train the real-gear-play twin `Mjlab-ThinBooks-Backlash-MicroDuck` for extra sim2real crispness!)*
+*(Once `Mjlab-ThinBooks-MicroDuck` walks well over books, you can also train the real-gear-play twin `Mjlab-ThinBooks-Backlash-MicroDuck` for extra sim2real crispness! And if you ever want to launch a run from macOS without your Linux laptop, just append `--hf-jobs --flavor l4x1` to the exact same command.)*
 
 ---
 
-## 5. Export to ONNX & Rehearse Locally on Your Mac (CPU MuJoCo)
+## 5. Watch in Sim, Export ONNX & Rehearse Before Touching Hardware
 
-### Step 5: Export ONNX (Bakes In the Observation Normalizer!)
-Download the best `.pt` checkpoint from your HF run repo (e.g., `model_1500.pt`) or point directly to your W&B run path:
-
+### Step 5a: Watch Your Policy in the Live MuJoCo Viewer (Linux)
 ```bash
-cd /path/to/microduck_rl   # e.g. ../official/microduck_rl
-uv run scripts/export.py Mjlab-ThinBooks-MicroDuck \
-  --wandb-run-path <your-wandb-entity>/mjlab_microduck/<run_id> \
-  --checkpoint-name model_1500.pt \
-  --output thin_books_walk.onnx
+uv run play Mjlab-ThinBooks-MicroDuck \
+  --checkpoint-file logs/rsl_rl/thin_books/<run_dir>/model_1500.pt
 ```
 
-### Step 6: Drive Your Exported Policy Locally on macOS!
-On macOS, MuJoCo's interactive viewer requires `mjpython`:
+### Step 5b: Export ONNX (Bakes In the Observation Normalizer!)
 ```bash
+cd /path/to/microduck_rl
+uv run scripts/export.py Mjlab-ThinBooks-MicroDuck \
+  --checkpoint-file logs/rsl_rl/thin_books/<run_dir>/model_1500.pt \
+  --onnx-file thin_books_walk.onnx
+```
+*(If using W&B runs instead of local checkpoints, swap `--checkpoint-file ...` for `--wandb-run-path <entity>/mjlab_microduck/<run_id> --checkpoint 1500`.)*
+
+### Step 6: Rehearse Your Exported ONNX Locally (BAM Actuators + Delay)
+`infer_policy.py` runs the **real BAM XL330 actuator model + 3–6 step command delay** on CPU so you can steer with your keyboard before ever putting the file on your robot:
+```bash
+# On your Linux laptop:
+uv run scripts/infer_policy.py --walking thin_books_walk.onnx
+
+# On macOS (interactive viewer requires mjpython):
 uv run mjpython scripts/infer_policy.py --walking thin_books_walk.onnx
 ```
-`infer_policy.py` runs the **real BAM XL330 actuator model + 3–6 step command delay** on your Mac CPU so you can steer with your keyboard and verify:
+Verify:
 - Stands calmly at zero command (`0.0 m/s`) without jittering
 - Lifts feet cleanly (~3 cm) when walking forward, backward, and turning
 - Doesn't drift sideways or pitch forward on start/stop
