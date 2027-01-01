@@ -4,9 +4,11 @@ Custom **MuJoCo Warp (`mjlab`) + PPO** reinforcement learning task and complete 
 
 Designed for **local training on a Linux machine with an NVIDIA GPU (including Blackwell / RTX 50-series)**, with optional cloud fallback via Hugging Face Jobs (`--hf-jobs`).
 
-See **[GUIDE.md](./GUIDE.md)** for the full engineering walkthrough, physics rationale, reward-design notes, Blackwell GPU / VRAM tuning, W&B debugging checklist, and safe hardware deployment steps.
+See **[GUIDE.md](./GUIDE.md)** for the full engineering walkthrough, physics rationale, reward-design notes, Blackwell GPU / VRAM tuning, W&B debugging checklist, and safe hardware deployment steps — and **[MUJOCO_AND_MJLAB.md](./MUJOCO_AND_MJLAB.md)** for a deep dive into how `mjlab`, MuJoCo Warp, BAM actuators, and MuJoCo itself work together across the full sim-to-real stack.
 
 ## Files
+* **[`MUJOCO_AND_MJLAB.md`](./MUJOCO_AND_MJLAB.md)** — Architecture deep dive: how MuJoCo (`MjSpec`/`MjModel`/`MjData`), MuJoCo Warp, `mjlab`'s managers, BAM actuators, `rsl_rl` PPO, CPU rehearsal (`infer_policy.py`), and SITL (`duck-body`) fit together.
+* **[`GUIDE.md`](./GUIDE.md)** — Step-by-step training, ONNX export, rehearsal, and deployment manual for the Thin Books skill.
 * **[`thin_books_terrain.py`](./thin_books_terrain.py)** — Custom `SubTerrainCfg` (`ThinBooksTerrainCfg`) generating curriculum-scaled scattered & double-stacked books with a guaranteed 0.55 m clear spawn pad and compact MJWarp geom count.
 * **[`microduck_thin_books_env_cfg.py`](./microduck_thin_books_env_cfg.py)** — Builds on `make_microduck_velocity_env_cfg(rough=True)` to preserve Microduck's 65D → 15 `mouth-v1` contract and BAM metal-gear actuators while raising foot clearance to 3.2 cm, softening box edge contacts, and collapsing inherited curricula for warm-starting.
 * **[`install_into_microduck_rl.py`](./install_into_microduck_rl.py)** — Idempotently copies the task into your `pollen-robotics/microduck_rl` checkout and registers `Mjlab-ThinBooks-MicroDuck`, `Mjlab-ThinBooks-Scratch-MicroDuck`, and `Mjlab-ThinBooks-Backlash-MicroDuck`.

@@ -4,6 +4,8 @@ This guide walks you end-to-end through authoring, training on your **Linux NVID
 
 We use **"walking cleanly over scattered thin books (4 mm → 24 mm)"** as a concrete, worked project, and every file in this folder (`thin_books_terrain.py`, `microduck_thin_books_env_cfg.py`, `install_into_microduck_rl.py`) is ready to drop straight into [`../official/microduck_rl`](../official/microduck_rl).
 
+> **Want to understand how `mjlab` and MuJoCo work under the hood first?** Read **[MUJOCO_AND_MJLAB.md](./MUJOCO_AND_MJLAB.md)** for a full architectural breakdown of MuJoCo, MuJoCo Warp, `mjlab`'s managers, BAM actuators, and the sim-to-real pipeline.
+
 ---
 
 ## 1. Physics Reality Check First (Why Thin Books Are a Great Skill)
