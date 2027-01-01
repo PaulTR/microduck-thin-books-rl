@@ -4,9 +4,12 @@ Custom **MuJoCo Warp (`mjlab`) + PPO** reinforcement learning task and complete 
 
 Designed for **local training on a Linux machine with an NVIDIA GPU (including Blackwell / RTX 50-series)**, with optional cloud fallback via Hugging Face Jobs (`--hf-jobs`).
 
-See **[GUIDE.md](./GUIDE.md)** for the full engineering walkthrough, physics rationale, reward-design notes, Blackwell GPU / VRAM tuning, W&B debugging checklist, and safe hardware deployment steps — and **[MUJOCO_AND_MJLAB.md](./MUJOCO_AND_MJLAB.md)** for a deep dive into how `mjlab`, MuJoCo Warp, BAM actuators, and MuJoCo itself work together across the full sim-to-real stack.
+See **[GUIDE.md](./GUIDE.md)** for the full engineering walkthrough, physics rationale, reward-design notes, Blackwell GPU / VRAM tuning, W&B debugging checklist, and safe hardware deployment steps — **[MUJOCO_AND_MJLAB.md](./MUJOCO_AND_MJLAB.md)** for a deep dive into how `mjlab`, MuJoCo Warp, BAM actuators, and MuJoCo itself work together — and **[THIN_BOOKS_PREVIEW.md](./THIN_BOOKS_PREVIEW.md)** for 3D MuJoCo renders of the terrain.
+
+![Microduck Foot-Level Scale vs Thin Books](./assets/thin_books_closeup.png)
 
 ## Files
+* **[`THIN_BOOKS_PREVIEW.md`](./THIN_BOOKS_PREVIEW.md)** & **[`assets/`](./assets/)** — 3D MuJoCo preview renders (4 mm → 24 mm curriculum grid + foot-level scale shot).
 * **[`MUJOCO_AND_MJLAB.md`](./MUJOCO_AND_MJLAB.md)** — Architecture deep dive: how MuJoCo (`MjSpec`/`MjModel`/`MjData`), MuJoCo Warp, `mjlab`'s managers, BAM actuators, `rsl_rl` PPO, CPU rehearsal (`infer_policy.py`), and SITL (`duck-body`) fit together.
 * **[`GUIDE.md`](./GUIDE.md)** — Step-by-step training, ONNX export, rehearsal, and deployment manual for the Thin Books skill.
 * **[`thin_books_terrain.py`](./thin_books_terrain.py)** — Custom `SubTerrainCfg` (`ThinBooksTerrainCfg`) generating curriculum-scaled scattered & double-stacked books with a guaranteed 0.55 m clear spawn pad and compact MJWarp geom count.
