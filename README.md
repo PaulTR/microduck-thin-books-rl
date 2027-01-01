@@ -12,6 +12,7 @@ See **[GUIDE.md](./GUIDE.md)** for the full engineering walkthrough, physics rat
 * **[`thin_books_terrain.py`](./thin_books_terrain.py)** — Custom `SubTerrainCfg` (`ThinBooksTerrainCfg`) generating curriculum-scaled scattered & double-stacked books with a guaranteed 0.55 m clear spawn pad and compact MJWarp geom count.
 * **[`microduck_thin_books_env_cfg.py`](./microduck_thin_books_env_cfg.py)** — Builds on `make_microduck_velocity_env_cfg(rough=True)` to preserve Microduck's 65D → 15 `mouth-v1` contract and BAM metal-gear actuators while raising foot clearance to 3.2 cm, softening box edge contacts, and collapsing inherited curricula for warm-starting.
 * **[`install_into_microduck_rl.py`](./install_into_microduck_rl.py)** — Idempotently copies the task into your `pollen-robotics/microduck_rl` checkout and registers `Mjlab-ThinBooks-MicroDuck`, `Mjlab-ThinBooks-Scratch-MicroDuck`, and `Mjlab-ThinBooks-Backlash-MicroDuck`.
+* **[`preview_terrain.py`](./preview_terrain.py)** — Renders a 2×2 MuJoCo preview sheet or launches the interactive 3D MuJoCo viewer showing Microduck standing on `ThinBooksTerrainCfg` (zero GPU/mjlab required).
 * **[`test_thin_books_terrain.py`](./test_thin_books_terrain.py)** — Fast offline CPU unit test verifying spawn clearance, height curriculum progression, and geom budget.
 
 ## Quickstart (Linux Laptop with NVIDIA Blackwell GPU)
